@@ -85,7 +85,7 @@ function buildDataset(hoja, prof, sourceName){
   if (!H) throw new Error('No encontré la hoja de ventas (columnas Tienda, Fecha, NCM, Unidades, Neto, Margen).');
   const c = k => H.idx[k];
   const iT=c('tienda'), iF=c('fecha'), iG=c('genero'), iA=c('agrupacion10'), iN=c('ncm'), iCat=c('categoria'),
-        iSub=c('subfamilia'), iCol=c('color'), iDes=c('descripcion'), iU=c('unidades'), iNe=c('neto'), iM=c('margen'), iPr=c('idpromo');
+        iSub=c('subfamilia'), iCol=c('color'), iDes=c('descripcion'), iU=c('unidades'), iNe=c('neto'), iM=c('margen'), iPr=c('idpromo'), iVar=c('variante');
 
   const stores=[], storeIdx={}, cats=[], catIdx={}, ncms=[], ncmIdx={};
   const S = code => { if(!(code in storeIdx)){ storeIdx[code]=stores.length; stores.push(code);} return storeIdx[code]; };
@@ -94,7 +94,7 @@ function buildDataset(hoja, prof, sourceName){
     if(!(ncm in ncmIdx)){ ncmIdx[ncm]=ncms.length; ncms.push([ncm, attrs.modelo, attrs.tipo, attrs.genero, attrs.color, attrs.desc, attrs.cat]); }
     return ncmIdx[ncm];
   };
-  const agg = new Map();
+  const agg = new Map(), tvTmp = [];
   let minD='9999', maxD='0000', skipped=0;
   for (let i=H.row+1;i<hoja.length;i++){
     const r = hoja[i]; if(!r) continue;
@@ -109,6 +109,11 @@ function buildDataset(hoja, prof, sourceName){
     const key = fecha+'|'+S(store)+'|'+ni+'|'+C(cat)+'|'+grat;
     let a = agg.get(key); if(!a){ a=[0,0,0]; agg.set(key,a); }
     a[0]+=num(r[iNe]); a[1]+=num(r[iU]); a[2]+=num(r[iM]);
+    if (!grat && iVar!=null) {                       // venta por talla (para curvas y tallas comerciales)
+      const v = String(r[iVar]==null?'':r[iVar]).trim();
+      const talla = v.startsWith(ncm+'-') ? v.slice(ncm.length+1).trim() : 'UNI';
+      tvTmp.push([fecha, ni, talla||'UNI', S(store), num(r[iU])]);
+    }
     if (fecha<minD) minD=fecha; if (fecha>maxD) maxD=fecha;
   }
   if (!agg.size) throw new Error('La hoja de ventas no tiene filas válidas.');
@@ -120,6 +125,11 @@ function buildDataset(hoja, prof, sourceName){
     facts.push([dIdx[p[0]], +p[1], +p[2], +p[3], r2(a[0]), Math.round(a[1]), r2(a[2]), +p[4]]);
   }
   facts.sort((x,y)=>x[0]-y[0]||x[1]-y[1]||x[2]-y[2]);
+  // ventas por NCM·talla·tienda de los últimos 365 días (sin títulos gratuitos)
+  const tvDesde = addDays(maxD, -364), tvAgg = new Map();
+  tvTmp.forEach(([f,ni,t,si,u]) => { if (f < tvDesde) return; const k = ni+'|'+t+'|'+si; tvAgg.set(k, (tvAgg.get(k)||0)+u); });
+  const tv = [];
+  for (const [k,u] of tvAgg){ if (!u) continue; const p = k.split('|'); tv.push([+p[0], p[1], +p[2], Math.round(u)]); }
 
   // ---- Stock (hoja profundidad)
   const stock = {stores:[], rows:[]};
@@ -153,7 +163,7 @@ function buildDataset(hoja, prof, sourceName){
   ncms.forEach(n => { if (!/ C: /.test(n[5]) && n[4]) n[5] = (n[5]||n[1]) + ' C: ' + n[4]; });
 
   return { v:2, generado:new Date().toISOString(), fuente:sourceName||'', min_date:minD, max_date:maxD, filas_omitidas:skipped,
-           dates, stores, cats, ncms, facts, stock };
+           dates, stores, cats, ncms, facts, stock, tv, tv_desde: tvDesde };
 }
 
 // ---------------------------------------------------------------
