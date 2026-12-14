@@ -2458,9 +2458,10 @@ function askPassword(E){
       if (!inp.value) return;
       btn.disabled = true; btn.textContent = 'Abriendo…'; err.textContent = '';
       try {
-        const D = await decryptData(E, inp.value);
-        PASSWORD = inp.value;
-        try { if (document.getElementById('loginRemember').checked) localStorage.setItem('asics_pw', inp.value); } catch(e) {}
+        const pw = inp.value.trim();
+        const D = await decryptData(E, pw);
+        PASSWORD = pw;
+        try { if (document.getElementById('loginRemember').checked) localStorage.setItem('asics_pw', pw); } catch(e) {}
         o.style.display = 'none'; resolve(D);
       } catch(e) { err.textContent = 'Contraseña incorrecta'; inp.select(); }
       btn.disabled = false; btn.textContent = 'Entrar';
@@ -2753,7 +2754,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   <div style="background:#fff;border-radius:14px;padding:30px 32px;width:min(360px,90vw);text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.3);">
     <div style="font-size:18px;font-weight:700;color:#0d1f5c;margin-bottom:4px;">ASICS Perú</div>
     <div style="font-size:12px;color:#5a6478;margin-bottom:18px;">Dashboard de ventas · ingresa la contraseña</div>
-    <input id="loginPw" type="password" autocomplete="current-password" placeholder="Contraseña" style="width:100%;font-size:16px;padding:10px 12px;border:1px solid #e2e6ea;border-radius:8px;outline:none;">
+    <input id="loginPw" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Contraseña" style="width:100%;font-size:16px;padding:10px 12px;border:1px solid #e2e6ea;border-radius:8px;outline:none;">
     <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#5a6478;margin:10px 0 14px;justify-content:center;"><input type="checkbox" id="loginRemember"> Recordarme en este equipo</label>
     <button id="loginBtn" style="width:100%;font-size:14px;padding:10px;border:none;border-radius:8px;background:#1a5fb4;color:#fff;cursor:pointer;">Entrar</button>
     <div id="loginErr" style="color:#b91c1c;font-size:12px;margin-top:10px;min-height:16px;"></div>
