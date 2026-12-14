@@ -85,7 +85,7 @@ function buildDataset(hoja, prof, sourceName){
   if (!H) throw new Error('No encontré la hoja de ventas (columnas Tienda, Fecha, NCM, Unidades, Neto, Margen).');
   const c = k => H.idx[k];
   const iT=c('tienda'), iF=c('fecha'), iG=c('genero'), iA=c('agrupacion10'), iN=c('ncm'), iCat=c('categoria'),
-        iSub=c('subfamilia'), iCol=c('color'), iDes=c('descripcion'), iU=c('unidades'), iNe=c('neto'), iM=c('margen');
+        iSub=c('subfamilia'), iCol=c('color'), iDes=c('descripcion'), iU=c('unidades'), iNe=c('neto'), iM=c('margen'), iPr=c('idpromo');
 
   const stores=[], storeIdx={}, cats=[], catIdx={}, ncms=[], ncmIdx={};
   const S = code => { if(!(code in storeIdx)){ storeIdx[code]=stores.length; stores.push(code);} return storeIdx[code]; };
@@ -105,7 +105,8 @@ function buildDataset(hoja, prof, sourceName){
     const modelo = String(r[iCat]==null?'':r[iCat]).trim() || 'Sin Definir';
     const ni = N(ncm, {modelo, tipo:tipoOf(r[iSub]), genero:String(r[iG]||'').trim(), color:String(r[iCol]||'').trim(),
                        desc:String(r[iDes]||'').trim(), cat});
-    const key = fecha+'|'+S(store)+'|'+ni+'|'+C(cat);
+    const grat = (iPr!=null && /titulo gratuito/i.test(stripAcc(r[iPr]))) ? 1 : 0;   // 'Transferencia a Título Gratuito'
+    const key = fecha+'|'+S(store)+'|'+ni+'|'+C(cat)+'|'+grat;
     let a = agg.get(key); if(!a){ a=[0,0,0]; agg.set(key,a); }
     a[0]+=num(r[iNe]); a[1]+=num(r[iU]); a[2]+=num(r[iM]);
     if (fecha<minD) minD=fecha; if (fecha>maxD) maxD=fecha;
@@ -116,7 +117,7 @@ function buildDataset(hoja, prof, sourceName){
   const facts = [];
   for (const [k,a] of agg){
     const p = k.split('|');
-    facts.push([dIdx[p[0]], +p[1], +p[2], +p[3], r2(a[0]), Math.round(a[1]), r2(a[2])]);
+    facts.push([dIdx[p[0]], +p[1], +p[2], +p[3], r2(a[0]), Math.round(a[1]), r2(a[2]), +p[4]]);
   }
   facts.sort((x,y)=>x[0]-y[0]||x[1]-y[1]||x[2]-y[2]);
 
@@ -186,7 +187,7 @@ function deriveAll(DATA, CFG){
   const rows = DATA.facts.map(f => {
     const d = DATA.dates[f[0]], st = STORES[f[1]], n = NC[f[2]];
     return { Fecha:d, Mes:d.slice(0,7), Canal:canalOf(st), Tienda:st, Categoria:CATS[f[3]], Tipo:n.tipo, Producto:n.modelo, Modelo:n.modelo,
-             NCM:n.ncm, Genero:n.genero, Neto:f[4], Unidades:f[5], Margen:f[6] };
+             NCM:n.ncm, Genero:n.genero, Neto:f[4], Unidades:f[5], Margen:f[6], Gratuito:f[7]===1 };
   });
   const maxD = DATA.max_date, minD = DATA.min_date;
   const RAW = { ventas: rows, daily: rows, min_date:minD, max_date:maxD };
@@ -328,7 +329,7 @@ function deriveAll(DATA, CFG){
     const camps = CFG.campanas.map(cc => {
       const pref = (cc.prefijo || cc.nombre).toLowerCase();
       const match = m => String(m||'').toLowerCase().startsWith(pref);
-      const cr = rows.filter(r => match(r.Modelo));
+      const cr = rows.filter(r => match(r.Modelo) && !r.Gratuito);   // campañas: sin transferencias a título gratuito
       const t = tot(cr);
       const weekly={}, monthly={}, by_tienda={}, colors={};
       cr.forEach(r => { const k=wkKey[r.Fecha]; weekly[k]=(weekly[k]||0)+r.Unidades; monthly[r.Mes]=(monthly[r.Mes]||0)+r.Unidades;
