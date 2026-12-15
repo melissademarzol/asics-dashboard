@@ -2032,6 +2032,26 @@ function initCumplMes() {
   sel.dataset.ready = '1';
 }
 
+
+// ---- Proyección flat al cierre y meta diaria (dato adicional, solo mes en curso) ----
+function renderProyeccion(id, anchor, mes, items, objLabel){
+  if(!anchor) return;
+  let el=document.getElementById(id);
+  if(!el){ el=document.createElement('div'); el.id=id; el.className='card'; el.style.marginTop='16px'; anchor.parentNode.insertBefore(el, anchor.nextSibling); }
+  if(mes!==RAW.max_date.slice(0,7)){ el.style.display='none'; return; }
+  const diasMes=new Date(+mes.slice(0,4), +mes.slice(5,7), 0).getDate(), dT=+RAW.max_date.slice(8,10), dR=diasMes-dT;
+  const its=items.filter(x=>x.objetivo>0);
+  const tot={label:'Total', venta:its.reduce((a,x)=>a+x.venta,0), objetivo:its.reduce((a,x)=>a+x.objetivo,0), total:true};
+  const fila=x=>{ const prom=x.venta/dT, proy=prom*diasMes, pP=proy/x.objetivo*100, falta=x.objetivo-x.venta, dia=dR>0?Math.max(falta,0)/dR:0, diaFlat=x.objetivo/diasMes;
+    const col=pP>=100?'#166534':pP>=90?'#92400e':'#991b1b';
+    return `<tr style="${x.total?'font-weight:700;border-top:2px solid var(--border);':''}"><td>${esc(x.label)}</td><td style="text-align:right;">${fmt(x.venta)}</td><td style="text-align:right;">${fmt(x.objetivo)}</td><td style="text-align:right;">${fmt(prom)}</td><td style="text-align:right;">${fmt(proy)}</td><td style="text-align:right;font-weight:700;color:${col};">${pP.toFixed(0)}%</td><td style="text-align:right;">${fmt(diaFlat)}</td><td style="text-align:right;font-weight:700;">${falta<=0?'<span style="color:#166534;">cumplido</span>':dR>0?fmt(dia):'—'}</td></tr>`; };
+  const dd=objLabel==='Meta'?'diaria':'diario';
+  el.style.display='block';
+  el.innerHTML=`<div class="card-title">Proyección al cierre y ${objLabel.toLowerCase()} ${dd} <span>flat · día ${dT} de ${diasMes} · quedan ${dR} días</span></div>
+  <div style="overflow-x:auto;"><table class="data-table" style="min-width:820px;"><thead><tr><th>Tienda</th><th style="text-align:right;">Venta a la fecha</th><th style="text-align:right;">${objLabel} del mes</th><th style="text-align:right;">Venta diaria actual</th><th style="text-align:right;">Proyección cierre</th><th style="text-align:right;">% proyectado</th><th style="text-align:right;">${objLabel} ${dd} flat</th><th style="text-align:right;">Necesario por día (restantes)</th></tr></thead>
+  <tbody>${its.map(fila).join('')}${its.length>1?fila(tot):''}</tbody></table></div>
+  <div style="font-size:11px;color:var(--text3);margin-top:6px;">Cálculo flat, sin estacionalidad: proyección = venta a la fecha ÷ ${dT} días × ${diasMes}; ${objLabel.toLowerCase()} ${dd} flat = ${objLabel.toLowerCase()} del mes ÷ ${diasMes}; necesario por día = lo que falta ÷ ${dR} días restantes.</div>`;
+}
 function renderCumplimiento() {
   initCumplMes();
   const mes = document.getElementById('cumplMes').value;
@@ -2159,6 +2179,7 @@ function renderCumplimiento() {
   if (!totalMeta) { nota.innerHTML = '⚠️ No hay metas cargadas para este mes. Pásame las metas por tienda y las agrego.'; nota.style.display='block'; }
   else if (enCurso) { nota.innerHTML = 'ℹ️ Mes en curso: venta al ' + ASICS_ENGINE.fechaLarga(RAW.max_date) + ' (día ' + diasTransc + ' de ' + diasMes + ', se esperaría ' + ritmoEsperado.toFixed(0) + '% de avance lineal). La proyección al cierre es lineal (venta diaria promedio × días del mes) y no considera estacionalidad, por ejemplo el pico de fin de mes por Navidad. La línea negra en cada barra marca el avance esperado a la fecha.'; nota.style.display='block'; }
   else nota.style.display = 'none';
+  renderProyeccion('cumplProy', nota, mes, tiendas.map(t=>({label:METAS[t].label||tl(t), venta:ventaByTienda[t].neto, objetivo:getMetaForMes(t,mes)||0})), 'Meta');
 }
 
 
@@ -2220,6 +2241,7 @@ function renderForecastAsics() {
     <td style="text-align:right;color:${col(cf?cr/cf*100:0)};">${(cf?cr/cf*100:0).toFixed(1)}%</td><td></td></tr>`;
   tb += hayNoAb ? tot('Total ASICS (con Arequipa)', tF, tR, tAv, tCF, tCR) + tot('Total ASICS sin Arequipa', aF, aR, aAv, aCF, aCR) : tot('Total ASICS', tF, tR, tAv, tCF, tCR);
   const body = document.getElementById('fcTableBody'); if (body) body.innerHTML = tb;
+  if (body) renderProyeccion('fcProy', body.closest('.card'), F.mes, rows.filter(r=>r.abierta).map(r=>({label:r.label, venta:r.venta_real, objetivo:r.venta_fc})), 'Forecast');
 }
 
 
