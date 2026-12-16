@@ -341,16 +341,21 @@ function deriveAll(DATA, CFG){
       const match = m => String(m||'').toLowerCase().startsWith(pref);
       const cr = rows.filter(r => match(r.Modelo) && !r.Gratuito);   // campañas: sin transferencias a título gratuito
       const t = tot(cr);
-      const weekly={}, monthly={}, by_tienda={}, colors={};
+      const weekly={}, monthly={}, by_tienda={}, colors={}, neto_tienda={}, ingreso_tienda={}, u4_tienda={}, stock_tienda={}, stock_color={};
+      const d28c = addDays(maxD,-27);
       cr.forEach(r => { const k=wkKey[r.Fecha]; weekly[k]=(weekly[k]||0)+r.Unidades; monthly[r.Mes]=(monthly[r.Mes]||0)+r.Unidades;
-        by_tienda[r.Tienda]=(by_tienda[r.Tienda]||0)+r.Unidades; const col=(ncmInfo[r.NCM]||{}).color||'—'; colors[col]=(colors[col]||0)+r.Unidades; });
+        by_tienda[r.Tienda]=(by_tienda[r.Tienda]||0)+r.Unidades; neto_tienda[r.Tienda]=(neto_tienda[r.Tienda]||0)+r.Neto;
+        if (r.Unidades>0 && (!ingreso_tienda[r.Tienda] || r.Fecha<ingreso_tienda[r.Tienda])) ingreso_tienda[r.Tienda]=r.Fecha;
+        if (r.Fecha>=d28c) u4_tienda[r.Tienda]=(u4_tienda[r.Tienda]||0)+r.Unidades;
+        const col=(ncmInfo[r.NCM]||{}).color||'—'; colors[col]=(colors[col]||0)+r.Unidades; });
       let stT=0, stAll=0;
-      SROWS.forEach(s => { if (!match(s.modelo)) return; Object.entries(s.tiendas).forEach(([k,v]) => { if (v<=0) return; stAll+=v; if (k!==YOBEL) stT+=v; }); });
+      SROWS.forEach(s => { if (!match(s.modelo)) return; const col=(ncmInfo[s.ncm]||{}).color||'—';
+        Object.entries(s.tiendas).forEach(([k,v]) => { if (v<=0) return; stAll+=v; if (k!==YOBEL) stT+=v; stock_tienda[k]=(stock_tienda[k]||0)+v; stock_color[col]=(stock_color[col]||0)+v; }); });
       const colorsSorted = {}; Object.entries(colors).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>colorsSorted[k]=v);
       return { id:cc.id, nombre:cc.nombre, color:cc.color, ingreso:cc.ingreso, uds:t.uds, neto:r2(t.neto), margen:r2(t.margen),
                precio_prom: t.uds?Math.round(t.neto/t.uds):0, mrg_pct: t.neto?r1(t.margen/t.neto*100):0,
                stock_tiendas:stT, stock_total:stAll, st_pct: (t.uds+stAll)?r1(t.uds/(t.uds+stAll)*100):0,
-               weekly, monthly, by_tienda, colors:colorsSorted, primera: cr.length ? cr.reduce((m,r)=>r.Fecha<m?r.Fecha:m, '9999') : null };
+               weekly, monthly, by_tienda, colors:colorsSorted, neto_tienda, ingreso_tienda, u4_tienda, stock_tienda, stock_color, primera: cr.length ? cr.reduce((m,r)=>r.Fecha<m?r.Fecha:m, '9999') : null };
     });
     const firstDate = camps.map(c=>c.primera).filter(Boolean).sort()[0] || maxD;
     const weeks = allWeeks.filter(k => k >= wkKey[firstDate]);
